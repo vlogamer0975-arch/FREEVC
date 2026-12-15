@@ -1,1 +1,55 @@
 
+name: Build Joshua App APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Joshua ZIP
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unzip
+          mkdir project
+          unzip -o Joshua-App-Capacitor-Project.zip -d project
+          find project -maxdepth 3 -type f | head -50
+
+      - name: Locate project
+        run: |
+          ROOT=$(find project -name package.json -printf '%h\n' | head -1)
+          echo "PROJECT_ROOT=$ROOT" >> $GITHUB_ENV
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Build Android APK
+        run: |
+          cd "$PROJECT_ROOT"
+          npm install
+          npx cap add android
+          node scripts/prepare-android.mjs
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Joshua-App-debug-APK
+          path: ${{ env.PROJECT_ROOT }}/android/app/build/outputs/apk/debug/app-debug.apk
+
